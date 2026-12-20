@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+      - name: Demo run
+        run: python examples/demo.py
+      - name: Logs written by the demo must contain no PII or secrets
+        run: llmlogguard scan examples/out/logs
+      - name: Scan must fail on a leaky file
+        run: |
+          printf 'user a@b.io card 4111 1111 1111 1111\n' > leaky.log
+          set +e; llmlogguard scan leaky.log; code=$?; set -e
+          test "$code" = "1"
+      - run: llmlogguard stats examples/out/logs
